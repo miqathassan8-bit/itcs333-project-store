@@ -4,40 +4,21 @@ declare(strict_types=1);
 
 /**
  * ITCS333 Campus Marketplace
- * Module: M1 Authentication
- *
- * Endpoints:
- * POST /api/auth/register
- * POST /api/auth/login
- * POST /api/auth/logout
- * GET  /api/auth/me
+ * M1 Authentication
  */
 
 $rest = trim($GLOBALS['__route']['rest'] ?? '', '/');
 $method = http_method();
 $pdo = db();
 
-/**
- * Return the public user information.
- */
-function auth_user_response(array $user): array
-{
-    return [
-        'id' => (int) $user['id'],
-        'username' => $user['username'],
-        'is_admin' => (int) $user['is_admin']
-    ];
-}
-
-/**
- * REGISTER
- */
+// REGISTER
 if ($rest === 'register' && $method === 'POST') {
 
     $data = json_body();
 
     $username = trim((string) ($data['username'] ?? ''));
     $password = (string) ($data['password'] ?? '');
+
     $isAdmin = filter_var(
         $data['is_admin'] ?? 0,
         FILTER_VALIDATE_INT
@@ -59,13 +40,11 @@ if ($rest === 'register' && $method === 'POST') {
         $fields['is_admin'] = 'must be 0 or 1';
     }
 
-    if (!empty($fields)) {
-        send_error(422, 'VALIDATION', [
-            'fields' => $fields
-        ]);
+    if ($fields) {
+        send_error(422, 'VALIDATION', ['fields' => $fields]);
     }
 
-    // Check whether username already exists.
+    // Check duplicate username.
     $stmt = $pdo->prepare(
         'SELECT id FROM users WHERE username = ?'
     );
@@ -75,48 +54,32 @@ if ($rest === 'register' && $method === 'POST') {
         send_error(409, 'USERNAME_TAKEN');
     }
 
-    // Never store plain-text passwords.
-    $passwordHash = password_hash(
-        $password,
-        PASSWORD_DEFAULT
-    );
+    // Hash password.
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
-    try {
-        if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql') {
-            $stmt = $pdo->prepare(
-                'INSERT INTO users (username, password_hash, is_admin)
-                 VALUES (?, ?, ?)
-                 RETURNING id'
-            );
+    if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql') {
 
-            $stmt->execute([
-                $username,
-                $passwordHash,
-                $isAdmin
-            ]);
-
-            $id = (int) $stmt->fetchColumn();
-
-        } else {
-            $id = db_insert_and_get_id($pdo, 'users', [
-                'username' => $username,
-                'password_hash' => $passwordHash,
-                'is_admin' => $isAdmin
-            ]);
-        }
-
-    } catch (PDOException $e) {
-        // Handle a duplicate username, including concurrent registrations.
         $stmt = $pdo->prepare(
-            'SELECT id FROM users WHERE username = ?'
+            'INSERT INTO users (username, password_hash, is_admin)
+             VALUES (?, ?, ?)
+             RETURNING id'
         );
-        $stmt->execute([$username]);
 
-        if ($stmt->fetch()) {
-            send_error(409, 'USERNAME_TAKEN');
-        }
+        $stmt->execute([
+            $username,
+            $passwordHash,
+            $isAdmin
+        ]);
 
-        throw $e;
+        $id = (int) $stmt->fetchColumn();
+
+    } else {
+
+        $id = db_insert_and_get_id($pdo, 'users', [
+            'username' => $username,
+            'password_hash' => $passwordHash,
+            'is_admin' => $isAdmin
+        ]);
     }
 
     send_json(201, [
@@ -127,19 +90,13 @@ if ($rest === 'register' && $method === 'POST') {
 }
 
 
-/**
- * LOGIN
- */
+// LOGIN
 if ($rest === 'login' && $method === 'POST') {
 
     $data = json_body();
 
     $username = trim((string) ($data['username'] ?? ''));
     $password = (string) ($data['password'] ?? '');
-
-    if ($username === '' || $password === '') {
-        send_error(401, 'INVALID_CREDENTIALS');
-    }
 
     $stmt = $pdo->prepare(
         'SELECT id, username, password_hash, is_admin
@@ -151,10 +108,10 @@ if ($rest === 'login' && $method === 'POST') {
 
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$user || !password_verify(
-        $password,
-        $user['password_hash']
-    )) {
+    if (
+        !$user ||
+        !password_verify($password, $user['password_hash'])
+    ) {
         send_error(401, 'INVALID_CREDENTIALS');
     }
 
@@ -164,7 +121,7 @@ if ($rest === 'login' && $method === 'POST') {
     $_SESSION['user_id'] = (int) $user['id'];
     $_SESSION['username'] = $user['username'];
 
-    // Generate a session-specific CSRF token.
+    // Generate CSRF token.
     $token = bin2hex(random_bytes(32));
     $_SESSION['csrf_token'] = $token;
 
@@ -177,15 +134,11 @@ if ($rest === 'login' && $method === 'POST') {
 }
 
 
-/**
- * LOGOUT
- */
+// LOGOUT
 if ($rest === 'logout' && $method === 'POST') {
 
-    // Clear session data.
     $_SESSION = [];
 
-    // Remove the session cookie.
     if (ini_get('session.use_cookies')) {
         $params = session_get_cookie_params();
 
@@ -211,9 +164,7 @@ if ($rest === 'logout' && $method === 'POST') {
 }
 
 
-/**
- * CURRENT USER
- */
+// CURRENT USER
 if ($rest === 'me' && $method === 'GET') {
 
     if (empty($_SESSION['user_id'])) {
@@ -239,11 +190,13 @@ if ($rest === 'me' && $method === 'GET') {
         send_error(401, 'AUTH_REQUIRED');
     }
 
-    send_json(200, auth_user_response($user));
+    send_json(200, [
+        'id' => (int) $user['id'],
+        'username' => $user['username'],
+        'is_admin' => (int) $user['is_admin']
+    ]);
 }
 
 
-/**
- * UNKNOWN ENDPOINT OR METHOD
- */
+// UNKNOWN ROUTE
 send_error(404, 'NOT_FOUND');
