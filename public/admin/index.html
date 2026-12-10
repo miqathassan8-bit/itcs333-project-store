@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin - Campus Marketplace</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; }
+    header { padding: 16px 24px; border-bottom: 2px solid navy; }
+    main { padding: 24px; }
+    .error-banner { background: mistyrose; color: darkred; border: 1px solid lightcoral;
+      padding: 10px 14px; border-radius: 4px; margin: 12px 0; display: none; }
+    .ok-msg { background: honeydew; color: darkgreen; border: 1px solid lightgreen;
+      padding: 10px 14px; border-radius: 4px; margin: 12px 0; display: none; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 24px; }
+    th, td { border: 1px solid gray; padding: 8px; text-align: left; }
+    input { margin: 4px 8px 4px 0; padding: 6px; }
+    button { padding: 6px 12px; margin-right: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Admin Panel</h1>
+    <a href="../index.html">Back to store</a>
+  </header>
+  <main>
+    <div id="error-banner" class="error-banner" role="alert"></div>
+    <div id="message" class="ok-msg"></div>
+
+    <h2>Product Form</h2>
+    <form id="productForm">
+      <input type="hidden" id="productId">
+      <input type="number" id="categoryId" placeholder="Category ID" required>
+      <input type="text" id="name" placeholder="Name" required>
+      <input type="number" step="0.01" id="price" placeholder="Price" required>
+      <input type="number" id="stock" placeholder="Stock" required>
+      <button type="submit" id="saveBtn">Add Product</button>
+      <button type="button" id="clearBtn">Clear</button>
+    </form>
+
+    <h2>Products</h2>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Category</th><th>Name</th><th>Price</th><th>Stock</th><th>Actions</th></tr>
+      </thead>
+      <tbody id="productRows"></tbody>
+    </table>
+
+    <h2>Sales Report</h2>
+    <p>Total revenue: <strong id="revenue">0.00</strong></p>
+    <table>
+      <thead>
+        <tr><th>Order</th><th>User</th><th>Total</th><th>Date</th></tr>
+      </thead>
+      <tbody id="salesRows"></tbody>
+    </table>
+  </main>
+  <script src="../app.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
